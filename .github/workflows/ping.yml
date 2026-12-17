@@ -4,9 +4,13 @@ name: Keep Sentrix API awake
 # traffic, and waking it takes about a minute. Pinging every 5 minutes keeps
 # it up. GitHub can delay scheduled runs by a few minutes, which the 15-minute
 # window absorbs. Public repos get unlimited free Actions minutes.
+#
+# Waking hours only: 02:00-18:59 UTC = 07:30-00:29 IST (~17 h/day, ~530 h a
+# month). Render's 750 free hours are shared by every free service in the
+# workspace; 24/7 would use 744 of them and leave none for the others.
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/5 2-18 * * *"
   workflow_dispatch:
 
 permissions:
