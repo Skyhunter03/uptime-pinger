@@ -1,0 +1,47 @@
+name: Record uptime
+
+# Checks each product about every 15 minutes (GitHub can run it late) and keeps
+# the results in history.json, attached to the "status" release. A release file
+# is used so the record grows without filling this repo with commits.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: history
+  cancel-in-progress: false
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test check.test.mjs
+        if: github.event_name == 'workflow_dispatch'
+      - name: Get the record so far
+        run: |
+          if gh release view status --json assets --jq '.assets[].name' > assets.txt 2> err.txt; then
+            # If the file exists but can't be downloaded, stop. Carrying on would erase the record.
+            if grep -qx history.json assets.txt; then gh release download status -p history.json
+            elif grep -qx history-backup.json assets.txt; then gh release download status -p history-backup.json -O history.json; fi
+          elif grep -qi "not found" err.txt; then
+            gh release create status --title "Uptime record" --notes "history.json, updated by the Record uptime workflow."
+          else
+            cat err.txt; exit 1
+          fi
+      - run: node check.mjs
+      # Two copies, one after the other: replacing a file deletes it first, so a failed upload would lose it.
+      - run: |
+          cp history.json history-backup.json
+          gh release upload status history-backup.json --clobber
+          gh release upload status history.json --clobber
